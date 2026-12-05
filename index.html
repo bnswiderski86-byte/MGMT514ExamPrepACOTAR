@@ -128,6 +128,7 @@ textarea:focus-visible,select:focus-visible,input:focus-visible{outline:2px soli
 .timer{font-family:var(--display);font-size:1.8rem;color:var(--gold);font-variant-numeric:tabular-nums;min-width:4.2em}
 .timer.late{color:var(--thorn)}
 .prompt{padding:14px 16px;border-left:3px solid var(--gold);background:rgba(220,182,110,.07);border-radius:0 4px 4px 0;font-size:1.05rem}
+.easybox{margin-top:14px}.easybox ol{margin:0 0 10px;padding-left:22px;display:grid;gap:8px}.easybox li{line-height:1.45}
 .checks{display:grid;gap:8px;margin-top:8px}
 .checks label{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:start;cursor:pointer;font-size:1rem}
 .checks input{margin-top:5px;accent-color:var(--gold);width:16px;height:16px}
@@ -466,13 +467,41 @@ function writing(){
       <p class="note">${M.n?`Your recent self-score: ${Math.round(M.m*100)}% across ${M.n} attempt${M.n>1?"s":""}.`:"Not attempted yet."} Cases to borrow from: ${esc(P.cases)}.</p>`}).join("")}`;
   $$(".mode").forEach(b=>b.onclick=()=>openPrompt(b.dataset.p));
 }
+// Easy mode: the same playbooks in plain words, one short line each.
+const EASY={
+  mon:{intro:"A company changed its strategy. Say if it is working, and how you would prove it.",steps:[
+    ["Verdict","One line. Is it working? Say \"probably working\" or \"not working\" and whether that is proven yet."],
+    ["Stage","Say which stage this is (Stage 5, Monitor objectives) and why."],
+    ["Evidence","Pick 2 or 3 numbers from the prompt. Say what each one means. Explain any bad-looking number that is actually expected."],
+    ["Measures","List the scoreboard. Label each one leading (early hint) or lagging (late result). Say who owns it and how often it is checked."],
+    ["Finding vs excuse","How could this be proved wrong? Set targets early, have someone else own the numbers, use outside data, and state the link ahead of time."],
+    ["Trigger","The \"what if I'm wrong\" rule. Give a number and a time, and say what you would change."]]},
+  exe:{intro:"A company has a strategy but people are not carrying it out. Say how to make it happen.",steps:[
+    ["Leader's intent","Say the goal in one line. Rank the priorities, give the why, and give the tie-break rule."],
+    ["Score the projects","Which projects fit the strategy? Fund, slow, or stop each one. Say what you give up."],
+    ["Find the bottleneck","Look at resources, priorities, and people. Name the one thing that limits everything else."],
+    ["Pull the levers","Move money and people, fix policies and tools, and reward results people can control."],
+    ["Name an owner and a date","Who does each action? By when?"],
+    ["Pilot first","Start small and reversible. Set a baseline first, then grow it if it works."]]},
+  piv:{intro:"Something changed in the market. Say whether to stay, adjust, or pivot.",steps:[
+    ["Value proposition","Fill it in: For ___ who want ___ we offer ___ that provides ___ uniquely ___."],
+    ["Size the shift","Is the change big and lasting, or small and ordinary? Which blank does it hit?"],
+    ["Make the call","Stay, adjust (fix the product, keep the promise), or pivot (change the promise)."],
+    ["Test before you bet","Run a small pilot with a control group. Set kill criteria with a number or date."],
+    ["Trigger","Give a number, an owner, and a clock that would change your mind."],
+    ["Who pays and what you refuse","The customers you still have fund the change. Say what you will not do."]]}
+};
 function openPrompt(id){
   const p=D.PROMPTS.find(x=>x.id===id),P=D.PLAYBOOKS.find(x=>x.id===p.pb);wcur=p;
   let left=p.min*60,run=false,h=null;
   const fmt=s=>{const a=Math.abs(s);return (s<0?"-":"")+Math.floor(a/60)+":"+String(a%60).padStart(2,"0")};
+  const E=EASY[p.pb],easy=!!S.easy&&!!E;
+  const easyBox=easy?`<div class="prompt easybox"><b>The pattern, in plain words</b><p class="note" style="margin:4px 0 8px">${esc(E.intro)}</p><ol>${E.steps.map(s=>`<li><b>${esc(s[0])}</b> - ${esc(s[1])}</li>`).join("")}</ol><div class="row"><button class="btn small ghost" id="ezfill" type="button">Put these headings in my box</button></div></div>`:"";
   $("#view").innerHTML=`<div class="qmeta"><span>${esc(TOPICS[p.pb].s)}</span><span>${p.min} minutes on the exam</span></div>
     <h2 style="margin-top:8px">${esc(p.name)}</h2>
+    <div class="row"><button class="btn small ${easy?"":"ghost"}" id="ezmode" type="button" aria-pressed="${easy}">Easy mode: ${easy?"on":"off"}</button></div>
     <div class="prompt">${esc(p.text)}</div>
+    ${easyBox}
     <div class="row"><span class="timer" id="tm">${fmt(left)}</span><button class="btn small" id="tgo" type="button">Start</button><button class="btn small ghost" id="trs" type="button">Reset</button></div>
     <label for="draft-${p.id}" class="note" style="display:block;margin-top:14px">Your answer (saved in this browser as you type)</label>
     <textarea id="draft-${p.id}" placeholder="Verdict first. Then the stage, two or three numbers from the prompt, the action with an owner and a date, and the trigger that would change your mind.">${esc(S.drafts[p.id]||"")}</textarea>
@@ -484,6 +513,13 @@ function openPrompt(id){
   $("#trs").onclick=()=>{stopTimer();left=p.min*60;tm.textContent=fmt(left);tm.classList.remove("late");$("#tgo").textContent="Start"};
   const ta=$("#draft-"+p.id);ta.oninput=()=>{S.drafts[p.id]=ta.value;save()};
   $("#back").onclick=writing;
+  $("#ezmode").onclick=()=>{stopTimer();S.easy=!S.easy;save();openPrompt(p.id)};
+  if(easy)$("#ezfill").onclick=()=>{
+    const have=ta.value.trim();
+    const tpl=E.steps.map(s=>s[0]+": ").join("\n\n");
+    if(have){toast("Your box already has writing. Clear it first to use the headings.");return}
+    ta.value=tpl;S.drafts[p.id]=tpl;save();ta.focus();
+  };
   $("#reveal").onclick=()=>{
     stopTimer();$("#tgo").textContent="Resume";
     $("#model").innerHTML=`<h3>Model answer</h3><div class="list">${p.model.map(l=>{const i=l.indexOf(":");return `<div class="item"><p>${i>0&&i<28?`<b class="a">${esc(l.slice(0,i))}:</b>${esc(l.slice(i+1))}`:esc(l)}</p></div>`}).join("")}</div>
