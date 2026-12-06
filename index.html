@@ -128,6 +128,7 @@ textarea:focus-visible,select:focus-visible,input:focus-visible{outline:2px soli
 .timer{font-family:var(--display);font-size:1.8rem;color:var(--gold);font-variant-numeric:tabular-nums;min-width:4.2em}
 .timer.late{color:var(--thorn)}
 .prompt{padding:14px 16px;border-left:3px solid var(--gold);background:rgba(220,182,110,.07);border-radius:0 4px 4px 0;font-size:1.05rem}
+.ez{display:block;margin-top:3px;font-size:.85rem;font-style:italic;font-weight:400;color:var(--mist);text-transform:none;letter-spacing:0;line-height:1.35}
 .easybox{margin-top:14px}.easybox ol{margin:0 0 10px;padding-left:22px;display:grid;gap:8px}.easybox li{line-height:1.45}
 .checks{display:grid;gap:8px;margin-top:8px}
 .checks label{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;align-items:start;cursor:pointer;font-size:1rem}
@@ -413,6 +414,27 @@ function results(){
 // WHICH COURT BROKE? (stage diagnosis)
 // =========================================================
 let sround=null;
+// Easy mode for Which Court Broke: plain question per stage, symptom clues, and a find-it method.
+const EZB=[
+  {q:"Does our vision still describe the company we really are?",look:"People can't explain the company, or the words on the wall no longer match the business."},
+  {q:"Is our plan to compete built from what we really own and do well?",look:"The strategy follows a slogan, not the real assets. Or it drifted slowly and nobody decided it."},
+  {q:"Do the daily moves match the strategy and our values?",look:"People believe the mission but don't trust their managers. Moves contradict the strategy."},
+  {q:"Who does what, by when, with what money, and what wins when two things clash?",look:"Everything is top priority, resources are thin, projects run late, or many changes launch with no pilot."},
+  {q:"Does our scoreboard honestly tell us if it is working?",look:"Numbers look fine but nobody can say if it works. Measures can't get worse, or were picked after the fact."},
+  {q:"Did the world change enough that we must rewrite our promise to customers?",look:"A big shift hit, and they pivoted with no evidence, or they never set triggers while numbers looked good."}
+];
+const EZB_STEPS=[
+  "Read the case and underline the symptom. The symptom is what went wrong.",
+  "Match the symptom to the \"Look for\" clue under each stage.",
+  "If two stages fit, ask if the earlier one was fine. Pick the earliest stage that is NOT fine.",
+  "Remember the jobs: Vision is the destination. Strategy is the route. Tactics are the moves. Plan is who, when, and with what. Monitor is the scoreboard. Pivot is changing the promise.",
+  "Pick where it broke, not where you see the damage. Late projects show up at IV, but the cause may be earlier."
+];
+function ezbPanel(){
+  return `<div class="prompt easybox"><b>How to find the stage</b><ol>${EZB_STEPS.map(t=>`<li>${esc(t)}</li>`).join("")}</ol>
+    <b>Look for</b><ol>${EZB.map((e,k)=>`<li><b>${ROMAN[k]} ${esc(STAGE_NAMES[k])}</b> - ${esc(e.look)}</li>`).join("")}</ol>
+    <p class="note" style="margin:0">Exam tip: numbers fine but people confused, think I to III. People clear but work late and messy, think IV. Everyone busy but nobody can say if it works, think V.</p></div>`;
+}
 function broke(){
   const items=D.SORT.map((s,i)=>({...s,id:"s"+i}));
   const pick=shuf(items).sort((a,b)=>seen(a.id)-seen(b.id)).slice(0,8);
@@ -420,7 +442,10 @@ function broke(){
   $("#view").innerHTML=`<h2>Which Court Broke?</h2>
     <p>Each situation is a company you have never seen. Name the <b>earliest</b> stage of the loop that broke, not every stage showing damage. This is the first move in every Part 4 answer.</p>
     <p class="note">${D.SORT.length} situations · 8 per round · +10 starlight each.</p>
+    <div class="row"><button class="btn small ${S.easyB?"":"ghost"}" id="ezbt" type="button" aria-pressed="${!!S.easyB}">Easy mode: ${S.easyB?"on":"off"}</button></div>
+    ${S.easyB?ezbPanel():""}
     <div class="row"><button class="btn" id="sgo" type="button">Begin the diagnosis</button></div>`;
+  $("#ezbt").onclick=()=>{S.easyB=!S.easyB;save();broke()};
   $("#sgo").onclick=()=>{streak=0;paintStanding();sask();scrollView()};
 }
 function sask(){
@@ -429,9 +454,11 @@ function sask(){
     <div class="qmeta"><span>Which Court Broke?</span><span>${r.i+1} of ${r.qs.length} · ${r.right} true</span></div>
     <div class="progress"><i style="width:${(r.i/r.qs.length)*100}%"></i></div>
     <p class="qtext">${esc(s.q)}</p>
-    <div class="opts stages">${STAGE_NAMES.map((n,k)=>`<button type="button" class="opt" data-k="${k}"><span class="k">${ROMAN[k]}</span><span>${esc(n)}</span></button>`).join("")}</div>
+    ${S.easyB?`<div class="row"><button class="btn small ghost" id="ezhint" type="button" aria-expanded="false">Show me how to find it</button></div><div id="ezpanel"></div>`:""}
+    <div class="opts stages">${STAGE_NAMES.map((n,k)=>`<button type="button" class="opt" data-k="${k}"><span class="k">${ROMAN[k]}</span><span>${esc(n)}${S.easyB?`<small class="ez">${esc(EZB[k].q)}</small>`:""}</span></button>`).join("")}</div>
     <div id="fb"></div>`;
   $$(".opt").forEach(b=>b.onclick=()=>sanswer(+b.dataset.k));
+  if(S.easyB)$("#ezhint").onclick=()=>{const p=$("#ezpanel"),open=!p.innerHTML;p.innerHTML=open?ezbPanel():"";$("#ezhint").textContent=open?"Hide the help":"Show me how to find it";$("#ezhint").setAttribute("aria-expanded",open)};
 }
 function sanswer(k){
   const r=sround,s=r.qs[r.i],ok=k===s.a;
