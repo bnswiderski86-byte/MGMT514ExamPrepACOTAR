@@ -35,7 +35,14 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(1.7rem,5.4vw,2.9re
 .count{font-family:var(--head);letter-spacing:.08em;color:var(--gold);margin-top:10px;font-size:.95rem}
 .count b{color:var(--star);font-variant-numeric:tabular-nums}
 .vine{display:block;margin:12px auto 0;width:min(320px,80%);height:24px}
-.standing{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:20px 0 14px}
+.standing{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:20px 0 14px}
+.stand.link{cursor:pointer}.stand.link:hover{border-color:var(--gold)}
+.setup{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:10px 0}
+.setup label{display:grid;gap:4px;font-size:.9rem;color:var(--mist)}.setup input{width:100%;box-sizing:border-box}
+details.setupbox{margin-top:14px;border:1px solid rgba(169,166,201,.25);border-radius:4px;padding:10px 14px}
+details.setupbox summary{cursor:pointer;font-family:var(--head);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.goalrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
+.goalrow label{font-family:var(--head);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--mist)}
 .stand{background:linear-gradient(180deg,var(--night-2),rgba(20,25,51,.6));border:1px solid rgba(220,182,110,.25);border-radius:4px;padding:10px 8px;text-align:center;min-width:0}
 .stand b{display:block;font-family:var(--head);font-size:1.12rem;color:var(--star);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stand span{font-family:var(--head);font-size:.6rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold)}
@@ -206,7 +213,8 @@ footer{margin-top:28px;text-align:center;color:var(--mist);font-size:.85rem;font
     <div class="stand"><span>Rank</span><b id="rank">Mortal</b><div class="rankbar"><i id="rankfill"></i></div></div>
     <div class="stand"><span>Starlight</span><b id="pts">0</b></div>
     <div class="stand"><span>Streak</span><b id="streak">0</b></div>
-    <div class="stand"><span>Projected</span><b id="proj">? / 76</b></div>
+    <div class="stand"><span>Projected</span><b id="proj">? / 86</b></div>
+    <div class="stand link" id="goalbox" role="link" tabindex="0" title="Open your grade goal"><span>Goal</span><b id="goal">A: 77</b></div>
   </section>
 
   <nav class="tabs" aria-label="Courts">
@@ -246,7 +254,12 @@ const TOPICS = {
   pit:{n:"Day Court",s:"The pitch and HBR ambition",part:5,w:2,kind:"mc"},
   xtra:{n:"Dawn Court",s:"Intel, Southwest, MapQuest",part:5,w:1,kind:"mc"}
 };
-const PARTS={1:"Part 1 · The Text (12 pts)",2:"Part 2 · The Cases (12 pts)",3:"Part 3 · The Loop (8 pts)",4:"Part 4 · Made-up Companies (44 pts)",5:"Bonus · Pitch and extras"};
+const PARTS={
+  get 1(){return "Part 1 · The Text ("+fmt(cfg().p1)+" pts)"},
+  get 2(){return "Part 2 · The Cases ("+fmt(cfg().p2)+" pts)"},
+  get 3(){return "Part 3 · The Loop ("+fmt(cfg().p3)+" pts)"},
+  get 4(){const c=cfg();return "Part 4 · Made-up Companies ("+(unassigned()?"at least ":"")+fmt(c.mon+c.exe+c.piv)+" pts)"},
+  5:"Bonus · Pitch and extras"};
 const STAGE_NAMES=["Vision","Strategy","Tactics","Plan / Execute","Monitor","Pivot?"];
 const ROMAN=["I","II","III","IV","V","VI"];
 const RANKS=[[0,"Mortal"],[150,"Made"],[400,"Emissary"],[800,"Inner Circle"],[1400,"High Lady"],[2200,"Cursebreaker"]];
@@ -269,6 +282,40 @@ let S=load();
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let streak=0;
 
+// ---------- Exam setup: total points, where they go, and the grade goal ----------
+// The professor raised the exam from 76 to 86 points. He has not said where the extra 10 went,
+// so section points are editable on the Map of Prythian. Points not placed in a section are
+// estimated at your average across the sections you have practiced.
+const SCALE=[["A",93],["A-",90],["B+",88],["B",83],["B-",80]]; // from the syllabus grade scale
+const CFG0={total:86,p1:12,p2:12,p3:8,mon:14,exe:14,piv:16,goal:"A",soFar:66.36,finalWt:30};
+const fmt=n=>Number.isInteger(+n)?String(+n):(+n).toFixed(1);
+function cfg(){
+  const c=Object.assign({},CFG0,S.cfg||{});
+  ["total","p1","p2","p3","mon","exe","piv","soFar","finalWt"].forEach(k=>{c[k]=+c[k];if(!isFinite(c[k])||c[k]<0)c[k]=CFG0[k]});
+  if(!SCALE.some(x=>x[0]===c.goal))c.goal="A";
+  if(c.finalWt<=0)c.finalWt=CFG0.finalWt;
+  return c;
+}
+const assigned=()=>{const c=cfg();return c.p1+c.p2+c.p3+c.mon+c.exe+c.piv};
+const examTotal=()=>Math.max(cfg().total,assigned());
+const unassigned=()=>Math.max(0,cfg().total-assigned());
+function ptsOf(t){
+  const T=TOPICS[t],c=cfg(),n=p=>Object.values(TOPICS).filter(x=>x.part===p).length;
+  if(T.part===1)return c.p1/n(1);
+  if(T.part===2)return c.p2/n(2);
+  if(T.part===3)return c.p3;
+  if(t==="mon"||t==="exe"||t==="piv")return c[t];
+  return T.w;
+}
+// Course grade = points already earned (out of 100 minus the final's weight) + final weight x exam share.
+function courseAt(examPts){const c=cfg();return c.soFar+c.finalWt*examPts/examTotal()}
+function gradeOf(pct){const g=SCALE.find(x=>pct+1e-9>=x[1]);return g?g[0]:"below B-"}
+function goalNeed(letter){
+  const c=cfg(),g=SCALE.find(x=>x[0]===(letter||c.goal))||SCALE[0],T=examTotal();
+  const frac=(g[1]-c.soFar)/c.finalWt;
+  return {letter:g[0],line:g[1],frac,T,pts:frac<=0?0:Math.ceil(frac*T-1e-9),impossible:frac>1};
+}
+
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -281,10 +328,10 @@ function mastery(t){
   if(T.kind==="write"){const a=S.writes[t]||[];if(!a.length)return {m:.4,n:0};const last=a.slice(-3);return {m:last.reduce((x,y)=>x+y,0)/last.length,n:a.length}}
   const x=S.topics[t]||{n:0,c:0};return {m:(x.c+1)/(x.n+2),n:x.n,c:x.c};
 }
-const atRisk=t=>TOPICS[t].w*(1-mastery(t).m);
-function projected(){let p=0,any=false;Object.keys(TOPICS).forEach(t=>{const T=TOPICS[t];if(T.part>4||t==="brk"||T.extra)return;const M=mastery(t);if(M.n)any=true;p+=T.w*M.m});return any?Math.round(p):null}
+const atRisk=t=>ptsOf(t)*(1-mastery(t).m);
+function projected(){let p=0,w=0,any=false;Object.keys(TOPICS).forEach(t=>{const T=TOPICS[t];if(T.part>4||t==="brk"||T.extra)return;const M=mastery(t);if(M.n)any=true;const pt=ptsOf(t);p+=pt*M.m;w+=pt});if(!any)return null;const est=w?p/w:0;return Math.round(p+unassigned()*est)}
 function rankInfo(p){let i=0;RANKS.forEach((r,k)=>{if(p>=r[0])i=k});const cur=RANKS[i],nxt=RANKS[i+1];return {name:cur[1],pct:nxt?((p-cur[0])/(nxt[0]-cur[0]))*100:100}}
-function paintStanding(){const r=rankInfo(S.pts);$("#rank").textContent=r.name;$("#rankfill").style.width=r.pct+"%";$("#pts").textContent=S.pts;$("#streak").textContent=streak+(streak>=3?" ✦":"");const p=projected();$("#proj").textContent=(p===null?"?":p)+" / 76"}
+function paintStanding(){const r=rankInfo(S.pts);$("#rank").textContent=r.name;$("#rankfill").style.width=r.pct+"%";$("#pts").textContent=S.pts;$("#streak").textContent=streak+(streak>=3?" ✦":"");const p=projected();$("#proj").textContent=(p===null?"?":p)+" / "+examTotal();const gn=goalNeed();$("#goal").textContent=gn.letter+": "+(gn.impossible?"n/a":gn.pts)}
 function gain(n,why){const before=rankInfo(S.pts).name;S.pts+=n;save();paintStanding();if(rankInfo(S.pts).name!==before)toast("New rank: "+rankInfo(S.pts).name);else if(why)toast(why)}
 function record(t,id,ok,sec,k){
   const T=S.topics[t]||(S.topics[t]={n:0,c:0});T.n++;if(ok)T.c++;
@@ -399,7 +446,7 @@ function results(){
     <div class="qmeta"><span>Trial complete</span><span>+${r.earned} starlight</span></div>
     <div class="big">${pct}%</div>
     <h2>${title}</h2>
-    <p>${r.right} of ${r.qs.length} true.${r.mode==="exam"?" On the real exam, Parts 1 to 3 are worth 32 of 76 points.":""} Your Map of Prythian has been updated.</p>
+    <p>${r.right} of ${r.qs.length} true.${r.mode==="exam"?" On the real exam, Parts 1 to 3 are worth "+fmt(cfg().p1+cfg().p2+cfg().p3)+" of "+examTotal()+" points.":""} Your Map of Prythian has been updated.</p>
     ${r.missed.length?`<h3>Your thorns this round</h3><div class="list">${r.missed.map(q=>`<div class="item miss"><span class="t">${esc(TOPICS[q.t].n)}</span><p>${esc(q.q)}</p><p class="a">✦ ${esc(q.o[0])}</p>${q.w?`<p class="note">${esc(q.w)}</p>`:""}${q.where?`<span class="where"><b>Find it</b>${esc(q.where)}</span>`:""}</div>`).join("")}</div>`:"<p class='note'>Not one thorn. Well done.</p>"}
     <div class="row">
       ${r.missed.length?`<button class="btn" id="retry" type="button">Retry these thorns</button>`:""}
@@ -517,7 +564,7 @@ let wcur=null;
 function writing(){
   const by={mon:[],exe:[],piv:[]};D.PROMPTS.forEach(p=>by[p.pb].push(p));
   $("#view").innerHTML=`<h2>The Library</h2>
-    <p>Part 4 is 44 of the 76 points. Pick a made-up company, write under the clock, then reveal the model answer and score yourself against the playbook. Your scores feed the Map of Prythian.</p>
+    <p>Part 4 is ${unassigned()?"at least ":""}${fmt(cfg().mon+cfg().exe+cfg().piv)} of the ${examTotal()} points. Pick a made-up company, write under the clock, then reveal the model answer and score yourself against the playbook. Your scores feed the Map of Prythian.</p>
     <div class="prompt"><b>The skeleton, if time runs short:</b> ${esc(D.SKELETON)}</div>
     ${["mon","exe","piv"].map(pb=>{const P=D.PLAYBOOKS.find(x=>x.id===pb),M=mastery(pb);return `<h3>${esc(TOPICS[pb].s)} · ${esc(P.stage)}</h3>
       <div class="modes">${by[pb].map(p=>{const done=(S.drafts[p.id]||"").trim().length>0;return `<button class="mode" type="button" data-p="${p.id}"><em>${p.min} min${done?" · draft saved":""}</em><strong>${esc(p.name)}</strong><small>${esc(p.text.slice(0,110))}…</small></button>`}).join("")}</div>
@@ -735,6 +782,53 @@ function report(){
 // =========================================================
 // MAP OF THE COURTS (tracker)
 // =========================================================
+function readinessHTML(risks){
+  const n=goalNeed(),c=cfg(),T=examTotal(),proj=projected();
+  const top=risks.filter(x=>TOPICS[x.t].part<5&&x.t!=="brk"&&!TOPICS[x.t].extra).slice(0,3);
+  let col="var(--gold)",head,line;
+  if(n.impossible){col="var(--thorn)";head="Out of reach on the exam alone";line=`Even a perfect exam leaves you near ${courseAt(T).toFixed(1)}%. Pick a lower goal, or check the points you have so far.`}
+  else if(n.frac<=0){col="var(--dawn)";head="Goal already secured";line=`Your ${fmt(c.soFar)} points already hold ${n.letter}, even with a zero on the exam.`}
+  else if(proj===null){head="Not enough practice yet";line="Answer a few questions or write one answer, and this will tell you if you are on track."}
+  else{
+    const gap=proj-n.pts;
+    if(gap>=3){col="var(--dawn)";head="On track"}else if(gap>-3){col="var(--gold)";head="Within reach, but no cushion"}else{col="var(--thorn)";head="Not there yet"}
+    const untried=["mon","exe","piv"].filter(k=>!mastery(k).n).map(k=>TOPICS[k].n);
+    line=`Projected ${proj} of ${T}. You need ${n.pts}. That is ${gap>=0?gap+" over":(-gap)+" short"}. At ${proj} points your course grade lands near ${courseAt(proj).toFixed(1)}% (${gradeOf(courseAt(proj))}).${untried.length?` These are still untried and count at 40%, which holds the number down: ${untried.join(", ")}.`:""}`;
+  }
+  const rows=SCALE.map(g=>{const q=goalNeed(g[0]);return `<tr${g[0]===n.letter?' style="color:var(--gold)"':""}><td>${g[0]} (${g[1]}%+)</td><td class="num">${q.frac<=0?"any score":q.impossible?"not possible":q.pts+" of "+T}</td><td class="num">${q.frac<=0?"–":q.impossible?"–":Math.max(0,q.frac*100).toFixed(1)+"%"}</td></tr>`}).join("");
+  return `<h3>Your grade goal</h3>
+    <div class="goalrow"><label for="goalsel">I am aiming for</label><select id="goalsel">${SCALE.map(g=>`<option value="${g[0]}"${g[0]===n.letter?" selected":""}>${g[0]} (${g[1]}% or higher)</option>`).join("")}</select></div>
+    <div class="verdict" style="border-left-color:${col};background:rgba(220,182,110,.07)"><b class="v" style="color:${col}">${esc(head)}</b>
+      <span class="lesson" style="color:var(--star);font-style:normal">${n.impossible||n.frac<=0||proj===null?"":`To get ${n.letter} you need <b>${n.pts} of ${T}</b> on the exam (${(n.frac*100).toFixed(1)}%). `}${esc(line)}</span>
+      <span class="lesson">This is a rough guess from your practice, not a promise. Writing counts as 40% until you try it, and the real grader may give partial credit.</span></div>
+    ${top.length&&!n.impossible&&n.frac>0?`<h3>What closes the gap fastest</h3><div class="list">${top.map(x=>`<div class="item"><span class="t">${x.r.toFixed(1)} pts at risk</span><p><b>${esc(TOPICS[x.t].n)}</b> <span class="note">· ${esc(TOPICS[x.t].s)}</span></p></div>`).join("")}</div>`:""}
+    <h3>What each grade needs on the exam</h3>
+    <div class="tbl"><table style="min-width:0"><thead><tr><th>Grade</th><th>Points needed</th><th>Percent</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <details class="setupbox" id="setupbox"><summary>Exam setup: points and where they went</summary>
+      <p class="note" style="margin-top:10px">The professor raised the exam to ${T} points. If he says where the extra points went, put them in the right section here. Anything not placed is guessed at your average.</p>
+      <div class="setup">
+        <label>Total exam points<input type="number" id="cf-total" min="1" max="500" step="1" value="${c.total}"></label>
+        <label>Part 1, the text<input type="number" id="cf-p1" min="0" max="500" step="0.5" value="${c.p1}"></label>
+        <label>Part 2, the cases<input type="number" id="cf-p2" min="0" max="500" step="0.5" value="${c.p2}"></label>
+        <label>Part 3, the Loop<input type="number" id="cf-p3" min="0" max="500" step="0.5" value="${c.p3}"></label>
+        <label>Part 4, Company 1<input type="number" id="cf-mon" min="0" max="500" step="0.5" value="${c.mon}"></label>
+        <label>Part 4, Company 2<input type="number" id="cf-exe" min="0" max="500" step="0.5" value="${c.exe}"></label>
+        <label>Part 4, Company 3<input type="number" id="cf-piv" min="0" max="500" step="0.5" value="${c.piv}"></label>
+        <label>Course points I have so far (out of ${fmt(100-c.finalWt)})<input type="number" id="cf-soFar" min="0" max="100" step="0.01" value="${c.soFar}"></label>
+        <label>Final exam counts for (% of course)<input type="number" id="cf-finalWt" min="1" max="100" step="1" value="${c.finalWt}"></label>
+      </div>
+      <p class="note">Sections add up to ${fmt(assigned())} of ${c.total}.${assigned()>c.total?" That is more than the total, so the bigger number is used.":unassigned()?` ${fmt(unassigned())} points are not placed yet.`:" Every point is placed."}</p>
+      <div class="row"><button class="btn small" id="savecfg" type="button">Save setup</button><button class="btn small ghost" id="resetcfg" type="button">Back to the 86-point default</button></div>
+    </details>`;
+}
+function bindReadiness(){
+  const sel=$("#goalsel");if(sel)sel.onchange=()=>{S.cfg=Object.assign({},S.cfg||{},{goal:sel.value});save();paintStanding();map()};
+  const sv=$("#savecfg");if(sv)sv.onclick=()=>{
+    const next=Object.assign({},S.cfg||{});
+    ["total","p1","p2","p3","mon","exe","piv","soFar","finalWt"].forEach(k=>{const v=parseFloat($("#cf-"+k).value);if(isFinite(v)&&v>=0)next[k]=v});
+    S.cfg=next;save();paintStanding();map();const d=$("#setupbox");if(d)d.open=true;toast("Exam setup saved")};
+  const rs=$("#resetcfg");if(rs)rs.onclick=()=>{const g=cfg().goal;S.cfg={goal:g};save();paintStanding();map();toast("Back to the defaults")};
+}
 function map(){
   const keys=Object.keys(TOPICS);
   const risks=keys.map(t=>({t,r:atRisk(t),M:mastery(t)})).sort((a,b)=>b.r-a.r);
@@ -749,14 +843,15 @@ function map(){
   $("#view").innerHTML=`<h2>Map of Prythian</h2>
     <p>Each court of Prythian is weighted by the exam points it carries. <b>Points at risk</b> = those points × how much you are still missing. Your study time goes where the most points are at risk.</p>
     <div class="row" style="margin-top:6px;gap:24px">
-      <div><div class="note">Projected exam score</div><div class="big" style="font-size:2.4rem">${proj===null?"?":proj}<span style="font-size:1.2rem;color:var(--mist)"> / 76</span></div></div>
+      <div><div class="note">Projected exam score</div><div class="big" style="font-size:2.4rem">${proj===null?"?":proj}<span style="font-size:1.2rem;color:var(--mist)"> / ${examTotal()}</span></div></div>
       <div><div class="note">Points at risk right now</div><div class="big" style="font-size:2.4rem;color:var(--thorn)">${Math.round(risks.filter(x=>TOPICS[x.t].part<5&&x.t!=="brk"&&!TOPICS[x.t].extra).reduce((s,x)=>s+x.r,0))}</div></div>
     </div>
-    <p class="note">Untried courts start at a 50% guess (40% for writing), so they show up until you test them.</p>
+    <p class="note">Untried courts start at a 50% guess (40% for writing), so they show up until you test them.${unassigned()?` The ${fmt(unassigned())} extra points that are not placed in a section are guessed at your average.`:""}</p>
+    ${readinessHTML(risks)}
 
     <h3>Where your next study session should go</h3>
     <div class="minutes"><label for="mins">Minutes I have</label><input type="number" id="mins" min="15" max="600" step="15" value="${mins}"><button class="btn small ghost" id="setmins" type="button">Plan it</button></div>
-    <div class="plan">${alloc.map(x=>`<div class="step"><div class="min">${x.min}<small>min</small></div><div><b>${esc(TOPICS[x.t].n)}</b> <span class="note">· ${esc(TOPICS[x.t].s)}</span><span class="why">${doing(x.t)}. ${x.r.toFixed(1)} of ${TOPICS[x.t].w} points at risk${x.M.n<4?" · barely scouted":""}.</span></div>${action(x.t)}</div>`).join("")}</div>
+    <div class="plan">${alloc.map(x=>`<div class="step"><div class="min">${x.min}<small>min</small></div><div><b>${esc(TOPICS[x.t].n)}</b> <span class="note">· ${esc(TOPICS[x.t].s)}</span><span class="why">${doing(x.t)}. ${x.r.toFixed(1)} of ${fmt(ptsOf(x.t))} points at risk${x.M.n<4?" · barely scouted":""}.</span></div>${action(x.t)}</div>`).join("")}</div>
     ${L?`<div class="row"><button class="btn ghost" id="led" type="button">Retry my ${L} thorn${L>1?"s":""}</button></div>`:""}
 
     <h3>Every court</h3>
@@ -764,7 +859,7 @@ function map(){
       const M=mastery(k),pc=Math.round(M.m*100),T=TOPICS[k];
       const col=!M.n?"var(--night-3)":M.m>=.85?"var(--dawn)":M.m>=.7?"var(--gold)":"var(--thorn)";
       const det=!M.n?"untried":T.kind==="write"?`${pc}% · ${M.n} written`:`${pc}% · ${M.c}/${M.n}`;
-      return `<div class="bar"><div class="n">${esc(T.n)}<small>${esc(T.s)} · ${T.w} pts · ${atRisk(k).toFixed(1)} at risk</small></div><div class="track"><i style="width:${M.n?Math.max(pc,4):0}%;background:${col}"></i></div><div class="p">${det}</div></div>`}).join("")}</div>`).join("")}
+      return `<div class="bar"><div class="n">${esc(T.n)}<small>${esc(T.s)} · ${fmt(ptsOf(k))} pts · ${atRisk(k).toFixed(1)} at risk</small></div><div class="track"><i style="width:${M.n?Math.max(pc,4):0}%;background:${col}"></i></div><div class="p">${det}</div></div>`}).join("")}</div>`).join("")}
     <div class="row" id="resetrow"><button class="btn ghost small" id="reset" type="button">Reset my map</button></div>`;
   $("#setmins").onclick=()=>{S.minutes=+$("#mins").value||90;save();map()};
   $("#mins").onkeydown=e=>{if(e.key==="Enter"){S.minutes=+$("#mins").value||90;save();map()}};
@@ -773,10 +868,11 @@ function map(){
     else if(g==="broke"){location.hash="broke"}
     else{const ps=D.PROMPTS.filter(p=>p.pb===b.dataset.t).sort((a,c)=>(S.drafts[a.id]?1:0)-(S.drafts[c.id]?1:0));pending=()=>openPrompt(ps[0].id);location.hash="writing"}});
   if($("#led"))$("#led").onclick=()=>{pending=()=>startRound("ledger");location.hash="trials"};
+  bindReadiness();
   bindReset();
 }
 function bindReset(){const r=$("#reset");if(!r)return;r.onclick=()=>{$("#resetrow").innerHTML=`<span class="confirm"><span class="note">Erase your map, scores, drafts and starlight?</span><button class="btn small" id="yes" type="button">Yes, erase</button><button class="btn small ghost" id="no" type="button">Keep it</button></span>`;
-  $("#yes").onclick=()=>{S=blank();save();streak=0;paintStanding();map();toast("Map erased. A fresh start.")};$("#no").onclick=map}}
+  $("#yes").onclick=()=>{const keep=S.cfg;S=blank();if(keep)S.cfg=keep;save();streak=0;paintStanding();map();toast("Map erased. A fresh start.")};$("#no").onclick=map}}
 
 // =========================================================
 // CODEX (study cards)
@@ -803,15 +899,15 @@ function codex(){
 // BATTLE PLAN
 // =========================================================
 function plan(){
+  const c=cfg(),u=unassigned(),def={p1:12,p2:12,p3:8,mon:14,exe:14,piv:16},ppm0={p1:"1.1",p2:"1.0",p3:"1.3",mon:"0.7",exe:"0.4",piv:"0.4"};
+  const secs=[["p1","Part 1 · The text (Ch 8, 9, 11, 12)",1,10],["p2","Part 2 · The cases",2,10],["p3","Part 3 · The Loop",2,5],["mon","Part 4 · Company 1 (Is it working?)",3,15],["exe","Part 4 · Company 2 (Carry it out)",4,20],["piv","Part 4 · Company 3 (Pivot?)",5,20]];
+  const trs=secs.map(([k,n,d,m])=>`<tr><td>${n}</td><td class="num">${fmt(c[k])}</td><td class="num">${d}</td><td class="num">${m}</td><td class="num">${c[k]===def[k]?ppm0[k]:(c[k]/m).toFixed(1)}</td></tr>`).join("")
+    +(u?`<tr><td>Extra points (not yet placed in a section)</td><td class="num">${fmt(u)}</td><td class="num">?</td><td class="num">?</td><td></td></tr>`:"");
   $("#view").innerHTML=`<h2>War Council</h2><p>Gather the inner circle and set the plan. Tuesday, December 8 · 9:00 am · KMC 185 · closed book, in Canvas · 100 minutes. The professor framed the exam itself as a Strategy Reality Loop.</p>
     <div class="tbl"><table><thead><tr><th>Section</th><th>Points</th><th>Difficulty</th><th>His minutes</th><th>Points per minute</th></tr></thead><tbody>
-      <tr><td>Part 1 · The text (Ch 8, 9, 11, 12)</td><td class="num">12</td><td class="num">1</td><td class="num">10</td><td class="num">1.1</td></tr>
-      <tr><td>Part 2 · The cases</td><td class="num">12</td><td class="num">2</td><td class="num">10</td><td class="num">1.0</td></tr>
-      <tr><td>Part 3 · The Loop</td><td class="num">8</td><td class="num">2</td><td class="num">5</td><td class="num">1.3</td></tr>
-      <tr><td>Part 4 · Company 1 (Is it working?)</td><td class="num">14</td><td class="num">3</td><td class="num">15</td><td class="num">0.7</td></tr>
-      <tr><td>Part 4 · Company 2 (Carry it out)</td><td class="num">14</td><td class="num">4</td><td class="num">20</td><td class="num">0.4</td></tr>
-      <tr><td>Part 4 · Company 3 (Pivot?)</td><td class="num">16</td><td class="num">5</td><td class="num">20</td><td class="num">0.4</td></tr>
-      <tr><th>Total</th><th class="num">76</th><th></th><th class="num">80</th><th></th></tr></tbody></table></div>
+      ${trs}
+      <tr><th>Total</th><th class="num">${examTotal()}</th><th></th><th class="num">80</th><th></th></tr></tbody></table></div>
+    ${u?`<p class="note">The exam is now ${examTotal()} points. The professor has not said where the extra ${fmt(u)} went. Set it on the Map of Prythian when you know.</p>`:""}
     <h3>Your clock checkpoints</h3>
     <div class="list">
       <div class="item"><span class="t">Minute 25</span><p>All multiple choice done in one pass. Flag anything that stalls you and move on.</p></div>
@@ -843,6 +939,7 @@ function frame(t){const r=devicePixelRatio||1;cx.clearRect(0,0,cv.width,cv.heigh
 addEventListener("resize",()=>{size();if(still)frame(0)});size();if(still)frame(0);else requestAnimationFrame(frame);
 
 // ---------- Boot ----------
+(function(){const g=$("#goalbox");if(g){const go2=()=>{location.hash="map"};g.onclick=go2;g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go2()}}}})();
 paintStanding();
 if(window.__COURT_DATA__){D=window.__COURT_DATA__;paintStanding();go(location.hash.slice(1)||"trials")}
 else fetch("data.json").then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(d=>{D=d;paintStanding();go(location.hash.slice(1)||"trials")})
