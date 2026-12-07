@@ -35,7 +35,7 @@ h1{font-family:var(--display);font-weight:700;font-size:clamp(1.7rem,5.4vw,2.9re
 .count{font-family:var(--head);letter-spacing:.08em;color:var(--gold);margin-top:10px;font-size:.95rem}
 .count b{color:var(--star);font-variant-numeric:tabular-nums}
 .vine{display:block;margin:12px auto 0;width:min(320px,80%);height:24px}
-.standing{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:20px 0 14px}
+.standing{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0 14px}
 .stand.link{cursor:pointer}.stand.link:hover{border-color:var(--gold)}
 .setup{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:10px 0}
 .setup label{display:grid;gap:4px;font-size:.9rem;color:var(--mist)}.setup input{width:100%;box-sizing:border-box}
@@ -44,6 +44,7 @@ details.setupbox summary{cursor:pointer;font-family:var(--head);font-size:.78rem
 .goalrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0}
 .goalrow label{font-family:var(--head);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--mist)}
 .stand{background:linear-gradient(180deg,var(--night-2),rgba(20,25,51,.6));border:1px solid rgba(220,182,110,.25);border-radius:4px;padding:10px 8px;text-align:center;min-width:0}
+.stand b#rank{font-size:.9rem;letter-spacing:.02em;line-height:1.15;white-space:normal;overflow:visible;text-overflow:clip;display:flex;align-items:center;justify-content:center;min-height:1.6em}
 .stand b{display:block;font-family:var(--head);font-size:1.12rem;color:var(--star);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stand span{font-family:var(--head);font-size:.6rem;letter-spacing:.18em;text-transform:uppercase;color:var(--gold)}
 .rankbar{height:4px;background:var(--night-3);border-radius:2px;margin-top:6px;overflow:hidden}
@@ -262,7 +263,7 @@ const PARTS={
   5:"Bonus · Pitch and extras"};
 const STAGE_NAMES=["Vision","Strategy","Tactics","Plan / Execute","Monitor","Pivot?"];
 const ROMAN=["I","II","III","IV","V","VI"];
-const RANKS=[[0,"Mortal"],[150,"Made"],[400,"Emissary"],[800,"Inner Circle"],[1400,"High Lady"],[2200,"Cursebreaker"]];
+const RANKS=[[0,"Mortal"],[150,"Made"],[400,"Emissary"],[800,"Inner Circle"],[1400,"High Lady"],[2200,"Cursebreaker"],[3200,"Starborn"],[4500,"Throne of Stars"]];
 let D=null;
 
 // ---------- Storage ----------
