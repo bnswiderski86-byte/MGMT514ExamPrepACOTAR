@@ -575,6 +575,7 @@ function writing(){
 // Easy mode for the Library: plain steps with sentence starters, a number helper, an answer checker and coach notes.
 const EASY={
   mon:{intro:"A company changed its strategy. Say if it is working, and how you would prove it.",steps:[
+    ["Strategy and objective","One short line. What is the strategy, and what is it trying to achieve? This keeps you judging the right thing.","Strategy: ___. The objective is ___."],
     ["Verdict","One line. Is it working? Say \"probably working\" or \"not working\" and whether that is proven yet.","Verdict: Probably working / not working, and the claim is / is not yet a finding because ___."],
     ["Stage","Say which stage this is (Stage 5, Monitor objectives) and why.","Stage: This is stage 5, Monitor objectives, because the question is whether ___ can tell us the strategy is working."],
     ["Evidence","Pick 2 or 3 numbers from the prompt. Say what each one means. Explain any bad-looking number that is actually expected.","Evidence: ___ went from ___ to ___. That is a leading / lagging sign and it means ___. ___ looks bad but is expected because ___."],
@@ -582,16 +583,20 @@ const EASY={
     ["Finding vs excuse","How could this be proved wrong? Set targets early, have someone else own the numbers, use outside data, and state the link ahead of time.","Finding vs excuse: set the targets before ___, have ___ own them, compare with outside data, and state the link: each ___ should move ___ by ___ within ___."],
     ["Trigger","The \"what if I'm wrong\" rule. Give a number and a time, and say what you would change.","Trigger: if ___ does not ___ for ___ while ___, then I would ___."]]},
   exe:{intro:"A company has a strategy but people are not carrying it out. Say how to make it happen.",steps:[
+    ["Diagnose first","The prompt says diagnose it, so start there. One line for what is broken and which stage (usually III Tactics or IV Plan/Execute). Then prove it with 2 or 3 numbers from the prompt. For each number say what it means.","Verdict: the strategy is ___, but ___ is broken. The break is at stage III / IV because ___. Proof: ___ (number) means ___. ___ (number) means ___."],
     ["Leader's intent","Say the goal in one line. Rank the priorities, give the why, and give the tie-break rule.","Leader's intent: Win by ___. Priorities in order: ___, ___, ___. Why: ___. When two things clash, choose ___."],
     ["Score the projects","Which projects fit the strategy? Fund, slow, or stop each one. Say what you give up.","Portfolio: I score each project on ___ (weight __) and ___ (weight __). Fund ___. Slow ___. Stop ___. What I give up: ___."],
     ["Find the bottleneck","Look at resources, priorities, and people. Name the one thing that limits everything else.","Bottleneck: the one thing limiting everything is ___ (resources / priorities / people) because ___."],
     ["Pull the levers","Move money and people, fix policies and tools, and reward results people can control.","Levers: move money from ___ to ___; move people from ___ to ___; change the policy on ___; reward ___, which people can affect."],
     ["Name an owner and a date","Who does each action? By when?","Owners: ___ owns ___ by ___ (date); ___ owns ___ by ___ (date)."],
-    ["Pilot first","Start small and reversible. Set a baseline first, then grow it if it works.","Pilot: start in ___ places for ___ weeks. Baseline first: ___. Compare with ___ similar places. Scale if ___. Trigger: if ___ by ___, then ___."]]},
+    ["Without authority","If the prompt says you cannot give orders, say how you would still get it done. Show the plan to people first, win over the group that does the work and the one that benefits most, tie it to the boss's own vision, and ask for a small dated pilot. For things only the boss can decide, write I would ask or I would propose.","Without authority: I would show the plan to ___ first, win over ___ (does the work) and ___ (benefits most), and tie it to ___. For ___, I would ask ___ to decide."],
+    ["Pilot first","Start small and reversible. Set a baseline first, then grow it if it works.","Pilot: start in ___ places for ___ weeks. Baseline first: ___ (a number from the prompt). Compare with ___ similar places. Scale if ___."],
+    ["Trigger","Finish with this even if you run short on time. A number, a clock, what you would do, and who owns it.","Trigger: if ___ is not ___ by ___, then I would ___. ___ owns the number and reports it ___."]]},
   piv:{intro:"Something changed in the market. Say whether to stay, adjust, or pivot.",steps:[
+    ["The call first","Line 1 is your call: stay, adjust, or pivot. Then the grader sees your answer right away.","The call: I would stay / adjust / pivot, because ___."],
     ["Value proposition","Fill it in: For ___ who want ___ we offer ___ that provides ___ uniquely ___.","Value proposition: For ___ who want ___, we offer ___ that provides ___, uniquely ___."],
     ["Size the shift","Is the change big and lasting, or small and ordinary? Which blank does it hit?","The shift: ___ is major and lasting / small and ordinary because ___. It hits the ___ blank."],
-    ["Make the call","Stay, adjust (fix the product, keep the promise), or pivot (change the promise).","The call: stay / adjust / pivot, because ___."],
+    ["Use the numbers","Pull in 2 or 3 numbers from the prompt, such as how much revenue is at risk and how long you have. For each, say what it means.","Numbers: ___ (number) means ___. ___ (number) means ___, so I have until ___."],
     ["Test before you bet","Run a small pilot with a control group. Set kill criteria with a number or date.","Test: a pilot with ___ for ___ weeks, with ___ similar customers as a control. Kill criteria: stop if ___ by ___."],
     ["Trigger","Give a number, an owner, and a clock that would change your mind.","Trigger: if ___ passes ___ for ___ weeks, then ___. Owner: ___."],
     ["Who pays and what you refuse","The customers you still have fund the change. Say what you will not do.","Who pays: ___ funds the change. I refuse to ___. What holds still: ___."]]}
@@ -603,6 +608,10 @@ const hl=(txt,set)=>{let out="",last=0;txt.replace(NUMRE,(m,off)=>{out+=esc(txt.
 const numChips=txt=>{const out=[];txt.split(/\s*[,;:]\s+|\s*[.?!]\s+/).forEach(c=>{c=c.replace(/^(Since then|Over the past year|Last year|After a year|Last month)\s*/i,"").trim();if(c.length>95){const m=c.match(/\$?\d[\d,.]*%?/);if(m){let a=Math.max(0,m.index-40),z=Math.min(c.length,m.index+55);if(a>0)a=c.indexOf(" ",a)+1||a;if(z<c.length)z=c.lastIndexOf(" ",z)>a?c.lastIndexOf(" ",z):z;c=(a>0?"…":"")+c.slice(a,z)+(z<c.length?"…":"")}}
     if(c.length>4&&/\d/.test(c)&&!out.includes(c))out.push(c)});return out.slice(0,14)};
 const COACH=[
+  [/^strategy and objective/i,"One short line that says what the strategy is and what it is trying to achieve. It keeps you judging the right thing."],
+  [/^diagnose first/i,"Put the diagnosis in line 1: what is broken and which stage. Then prove it with numbers from the prompt, and say what each number means."],
+  [/^the call first/i,"Line 1 is your call: stay, adjust or pivot. A grader who reads only this still knows your answer."],
+  [/^use the numbers/i,"Each number needs the number, what it means, and so what. Numbers like revenue at risk and time left set your clock."],
   [/^verdict/i,"Your answer goes in the first line. If a grader reads only this, they still know your call."],
   [/^stage/i,"Name the stage, and say why it is that one and not the one next to it. This shows you used the loop."],
   [/^evidence/i,"Each number needs three parts: the number, what it means, and so what. Also explain any bad-looking number that is expected."],
@@ -633,6 +642,8 @@ function checkAns(p,text){
   if(p.pb==="mon")add(R(/stage\s*(5|6|v\b|vi\b|five|six)|monitor|pivot/i),"Names the stage (5, Monitor objectives)","Say which stage this is, and why it is that one.");
   if(p.pb==="piv")add(R(/(value proposition|uniquely|who want)/i),"Writes out the value proposition","Fill in: For ___ who want ___ we offer ___ that provides ___ uniquely ___.");
   if(p.pb==="piv")add(R(/(major|discontinuous|incremental|ordinary|strike|hits?\b)/i),"Sizes the shift","Say if the change is major and lasting or small and ordinary, and which blank it hits.");
+  if(p.pb==="exe")add(R(/(stage|tactics|plan\s*\/?\s*execut|diagnos|\biii\b|\biv\b|\b3\b|\b4\b)/i),"Diagnoses first (what is broken, which stage)","Start with one line: what is broken and which stage. Then back it up with numbers from the prompt.");
+  if(p.pb==="exe"&&/(no authority|can.?t give orders|no formal)/i.test(p.text))add(R(/(without authority|no authority|i would ask|propos|shop the plan|win over|show the plan|their own vision|\bvision\b)/i),"Says how to get it done with no authority","You cannot give orders. Say how you would show the plan, win people over, tie it to the boss's vision, and ask for a small dated pilot.");
   if(p.pb==="exe")add(R(/(rank|priorit|fund|slow|stop|tie.?break|\bfirst\b|sequence)/i),"Ranks the work (fund, slow, stop)","Say which projects come first, which wait, and which stop.");
   add(used.length>=2,"Uses numbers from the prompt ("+used.length+" found)","Pull in at least 2 or 3 numbers. For each, say what it means and why it matters.");
   if(p.pb==="mon")add(R(/leading/i)&&R(/lagging/i),"Sorts measures into leading and lagging","Label each measure leading (early hint) or lagging (late result).");
