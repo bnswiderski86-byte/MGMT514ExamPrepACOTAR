@@ -634,6 +634,8 @@ const COACH=[
 ];
 const coachFor=l=>{const m=COACH.find(c=>c[0].test(l));return m?m[1]:""};
 function checkAns(p,text){
+  const blanks=text.split("\n").filter(l=>/_{2,}/.test(l)).length;
+  text=text.split("\n").filter(l=>!/_{2,}/.test(l)).join("\n");
   const t=text.trim(),first=t.toLowerCase().slice(0,260),words=t?t.split(/\s+/).length:0;
   const plain=t.replace(/[,$]/g,"").replace(/−/g,"-");
   const used=[...promptNums(p.text)].filter(k=>new RegExp("(^|[^\\d.])-?"+k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"(?!\\d)").test(plain));
@@ -651,14 +653,15 @@ function checkAns(p,text){
   if(p.pb==="exe")add((t.match(/\b(money|budget|people|polic(y|ies)|incentive|bonus|process|system|tool)s?\b/gi)||[]).length>=2,"Pulls levers (money, people, rules, rewards)","Say how you will move money and people, and change policies or rewards.");
   if(p.pb!=="piv")add(R(/(pilot|baseline|control)/i)||p.pb==="mon","Starts small with a baseline","Run a small pilot first and set a baseline before you scale.");
   if(p.pb==="piv")add(R(/(pilot|control|kill criteria|baseline|\btest)/i),"A test with kill criteria","Describe a small test, a control group, and a number or date that says stop.");
-  add(R(/(trigger|kill criteria|\bif\b)[^.\n]*(\d|\b(one|two|three|four|five|six|eight|ten|half|twice)\b|percent)/i),"A trigger with a number","Say what reading would change your mind: if ___ stays above ___ for ___, then ___.");
+  const NW="(\\d|\\b(one|two|three|four|five|six|eight|ten|half|twice)\\b|percent)";
+  add(new RegExp("\\b(trigger|kill criteria)\\b[^.\\n]{0,160}?"+NW,"i").test(t)||new RegExp("\\bif\\b[^.\\n]{0,110}?"+NW+"[^.\\n]{0,110}?\\bthen\\b","i").test(t),"A trigger with a number","Say what reading would change your mind: if ___ stays above ___ for ___, then ___.");
   add(R(/\b(owner|owns|owned|vp|cfo|ceo|coo|chief|head of|director|manager|finance|operations|sales|marketing|lead)\b/i),"Names who owns it","Put a role next to each action or measure.");
   add(R(/\bby [^.\n]{0,30}(week|month|quarter|semester|day|q[1-4]|monday|friday|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|\d)|\b(\d+|one|two|three|four|six|eight|ten|twelve|a)\s*(day|week|month|quarter|semester|year)s?\b|\b(next|this)\s+(week|month|quarter|semester|year)\b|\bq[1-4]\b|\bwithin\b|\bbefore (the )?(next|end)\b/i),"Gives a date or a clock","Say by when, or how long, for each action and test.");
   if(p.pb==="piv")add(R(/(refuse|will not|won['’]t|never|do not|don['’]t|holds still|what holds|stays the same)/i),"Says what you refuse and what holds still","Name one thing you will not do, and what stays the same.");
   const got=it.filter(x=>x.ok).length,mw=Math.round(p.model.join(" ").split(/\s+/).length/10)*10;
   return `<div class="prompt cres"><b>${got} of ${it.length} basics covered</b>
     <ul>${it.map(x=>`<li class="${x.ok?"ok":"no"}"><span class="tag">${x.ok?"Done":"Missing"}</span> <b>${esc(x.label)}</b>${x.ok?"":`<br><span class="note">${esc(x.tip)}</span>`}</li>`).join("")}</ul>
-    <p class="note" style="margin:6px 0 0">Your answer: ${words} words. The model answer for this one is about ${mw}. This is a rough check for the basics. It cannot tell if your reasoning is right, so compare with the model answer next.</p></div>`;
+    ${blanks?`<p class="note" style="margin:6px 0 0"><b>${blanks} line${blanks>1?"s":""} still have blanks (___).</b> Lines with blanks are not counted. Fill them in and check again.</p>`:""}<p class="note" style="margin:6px 0 0">Your answer: ${words} words. The model answer for this one is about ${mw}. This is a rough check for the basics. It cannot tell if your reasoning is right, so compare with the model answer next.</p></div>`;
 }
 function openPrompt(id){
   const p=D.PROMPTS.find(x=>x.id===id),P=D.PLAYBOOKS.find(x=>x.id===p.pb);wcur=p;
