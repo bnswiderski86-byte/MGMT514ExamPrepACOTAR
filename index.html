@@ -96,6 +96,8 @@ p{margin:.4em 0}
 .stages{grid-template-columns:repeat(3,minmax(0,1fr))}
 .stages .opt{grid-template-columns:1fr;text-align:center;justify-items:center;padding:12px 8px}
 .stages .opt .k{font-size:1.2rem;padding:0}
+.stages.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.stages.two .opt{padding:18px 8px;font-size:1.1rem}
 .verdict{margin-top:16px;padding:14px 16px;border-left:3px solid var(--dawn);background:rgba(127,214,194,.08);border-radius:0 4px 4px 0}
 .verdict.bad{border-left-color:var(--thorn);background:rgba(210,70,111,.1)}
 .verdict b.v{font-family:var(--head);letter-spacing:.05em;color:var(--dawn)}
@@ -214,13 +216,14 @@ footer{margin-top:28px;text-align:center;color:var(--mist);font-size:.85rem;font
     <div class="stand"><span>Rank</span><b id="rank">Mortal</b><div class="rankbar"><i id="rankfill"></i></div></div>
     <div class="stand"><span>Starlight</span><b id="pts">0</b></div>
     <div class="stand"><span>Streak</span><b id="streak">0</b></div>
-    <div class="stand"><span>Projected</span><b id="proj">? / 86</b></div>
+    <div class="stand"><span>Projected</span><b id="proj">? / 100</b></div>
     <div class="stand link" id="goalbox" role="link" tabindex="0" title="Open your grade goal"><span>Goal</span><b id="goal">A: 77</b></div>
   </section>
 
   <nav class="tabs" aria-label="Courts">
     <button class="tab" type="button" data-v="trials">Trials</button>
     <button class="tab" type="button" data-v="broke">Which Court Broke?</button>
+    <button class="tab" type="button" data-v="signals">Early or Late?</button>
     <button class="tab" type="button" data-v="writing">The Library</button>
     <button class="tab" type="button" data-v="report">Spymaster's Report</button>
     <button class="tab" type="button" data-v="map">Map of Prythian</button>
@@ -284,11 +287,11 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 let streak=0;
 
 // ---------- Exam setup: total points, where they go, and the grade goal ----------
-// The professor raised the exam from 76 to 86 points. He has not said where the extra 10 went,
+// The professor raised the exam from 76 to 86 and then to 100 points. He has not said where the extra 10 went,
 // so section points are editable on the Map of Prythian. Points not placed in a section are
 // estimated at your average across the sections you have practiced.
 const SCALE=[["A",93],["A-",90],["B+",88],["B",83],["B-",80]]; // from the syllabus grade scale
-const CFG0={total:86,p1:12,p2:12,p3:8,mon:14,exe:14,piv:16,goal:"A",soFar:66.36,finalWt:30};
+const CFG0={total:100,p1:12,p2:12,p3:8,mon:14,exe:14,piv:16,goal:"A",soFar:66.36,finalWt:30};
 const fmt=n=>Number.isInteger(+n)?String(+n):(+n).toFixed(1);
 function cfg(){
   const c=Object.assign({},CFG0,S.cfg||{});
@@ -351,7 +354,7 @@ function tick(){const ms=EXAM-new Date();const el=$("#count");if(ms<=0){el.inner
   el.innerHTML=`<b>${d}</b> days <b>${h}</b> hours <b>${m}</b> min until the final · Dec 8, 9:00 am · KMC 185`}
 
 // ---------- Router ----------
-const VIEWS={trials,broke,writing,report,map,codex,plan};
+const VIEWS={trials,broke,signals,writing,report,map,codex,plan};
 let stopTimer=()=>{},pending=null;
 function go(v){if(!D)return;if(!VIEWS[v])v="trials";stopTimer();clearQ();$$(".tab").forEach(b=>b.setAttribute("aria-current",b.dataset.v===v?"page":"false"));VIEWS[v]();if(pending){const f=pending;pending=null;f()}}
 $$(".tab").forEach(b=>b.onclick=()=>{if(location.hash==="#"+b.dataset.v)go(b.dataset.v);else location.hash=b.dataset.v});
@@ -833,7 +836,7 @@ function readinessHTML(risks){
         <label>Final exam counts for (% of course)<input type="number" id="cf-finalWt" min="1" max="100" step="1" value="${c.finalWt}"></label>
       </div>
       <p class="note">Sections add up to ${fmt(assigned())} of ${c.total}.${assigned()>c.total?" That is more than the total, so the bigger number is used.":unassigned()?` ${fmt(unassigned())} points are not placed yet.`:" Every point is placed."}</p>
-      <div class="row"><button class="btn small" id="savecfg" type="button">Save setup</button><button class="btn small ghost" id="resetcfg" type="button">Back to the 86-point default</button></div>
+      <div class="row"><button class="btn small" id="savecfg" type="button">Save setup</button><button class="btn small ghost" id="resetcfg" type="button">Back to the 100-point default</button></div>
     </details>`;
 }
 function bindReadiness(){
@@ -955,6 +958,96 @@ function frame(t){const r=devicePixelRatio||1;cx.clearRect(0,0,cv.width,cv.heigh
   parts=parts.filter(p=>p.l>0);parts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.12*r;p.l-=.018;cx.fillStyle=`rgba(220,182,110,${p.l})`;cx.beginPath();cx.arc(p.x,p.y,2*r,0,6.28);cx.fill()});
   if(!still)requestAnimationFrame(frame)}
 addEventListener("resize",()=>{size();if(still)frame(0)});size();if(still)frame(0);else requestAnimationFrame(frame);
+
+// =========================================================
+// EARLY OR LATE? (leading vs lagging indicators)
+// =========================================================
+const SIG=[
+ ["Customer visits per store this week","lead","It shows what customers are about to do. Sales come after the visit.","Revenue"],
+ ["Revenue for last quarter","lag","It reports what already happened. Every reported financial number is lagging.",""],
+ ["Share of new customers who place a second order within 90 days","lead","It tells you what the customer does next. A drop here warns you before retention and revenue fall.","Retention and revenue"],
+ ["Customer retention rate for the year","lag","It counts who already stayed. It is a result, so it is lagging even though it sounds like a customer number.",""],
+ ["Free trial sign-ups this month","lead","People trying the product come before people paying for it.","New customer revenue"],
+ ["Annual recurring revenue (ARR)","lag","It is revenue already earned. It proves the strategy worked but cannot warn you.",""],
+ ["Consultations booked for next month","lead","A booked appointment is a customer step before a sale.","Closed sales"],
+ ["Gross margin","lag","Margin is calculated after the sales and costs are in.",""],
+ ["Website visits and wish list adds","lead","Interest and intent show up before the purchase.","Online sales"],
+ ["Market share","lag","It reports how the whole year went compared with rivals.",""],
+ ["Size of the sales pipeline (qualified quotes out)","lead","Quotes waiting to be accepted predict the next sales.","Next quarter's sales"],
+ ["Net profit","lag","Profit is the final result after all the costs are counted.",""],
+ ["Employee engagement scores this quarter","lead","Engaged teams deliver better service before quality shows up in the numbers.","Turnover, quality and customer results"],
+ ["Employee turnover last year","lag","It counts people who already left.",""],
+ ["Hours of training completed this month","lead","Skills built now show up in quality and service later.","Quality and customer results"],
+ ["Defect and return rate on shipped orders","lag","The defective items already went out the door.",""],
+ ["Developer adoption of a platform","lead","More builders using it now predicts future market share and sales (the NVIDIA pattern).","Platform share and revenue"],
+ ["Return on investment (ROI)","lag","It compares the gain with what was spent, after the fact.",""],
+ ["Number of prototypes tested this quarter","lead","New products in the works come before the sales they create.","Future product revenue"],
+ ["Stock price","lag","It is the market's verdict after the results are known.",""],
+ ["Milestones hit on the strategy plan so far","lead","Being on schedule early tells you whether the later results will arrive.","Strategic results"],
+ ["Customer lifetime value","lag","You only know it after customers have spent over time.",""],
+ ["Demo requests received this week","lead","A request for a demo is a customer step before buying.","New customer revenue"],
+ ["Cost per unit produced last month","lag","The cost is known only after production is done.",""],
+ ["Partnerships signed this quarter","lead","Partners create the reach and access that future sales depend on.","Future sales and share"],
+ ["Late deliveries last month","lag","The missed deliveries already happened. They are results.",""],
+ ["Referral requests from existing customers","lead","Customers pointing others your way come before the new sales.","New customer revenue"],
+ ["Safety incidents this year","lag","The accidents already happened.",""],
+ ["Waitlist size for a new product","lead","People lining up show demand before the launch sells.","Launch revenue"],
+ ["EBITDA","lag","It is an earnings number reported after the period closes.",""],
+ ["Support complaints logged this week, rising","lead","Unhappy customers speak up before they leave.","Churn and retention"],
+ ["Return on assets","lag","It measures how well resources were used over the past period.",""],
+ ["Stockouts on best-selling items this week","lead","Empty shelves mean lost sales are about to show up.","Revenue and customer loyalty"],
+ ["Revenue per store last year","lag","It is a financial result that already happened.",""]
+];
+function signals(){
+  const items=SIG.map((s,i)=>({t:s[0],a:s[1],x:s[2],p:s[3],id:"g"+i}));
+  const pri=q=>seen(q.id)-((S.qs[q.id]&&S.qs[q.id].last===0)?1:0);
+  const pool=shuf(items).sort((a,b)=>pri(a)-pri(b));
+  const lead=pool.filter(q=>q.a==="lead").slice(0,5),lag=pool.filter(q=>q.a==="lag").slice(0,5);
+  sigr={qs:shuf([...lead,...lag]),i:0,right:0,earned:0,missed:[]};
+  const rows=a=>items.filter(q=>q.a===a).map(q=>`<li>${esc(q.t)}</li>`).join("");
+  $("#view").innerHTML=`<h2>Early or Late?</h2>
+    <p>Is the number <b>leading</b> (an early signal) or <b>lagging</b> (a result that already happened)? This is the question a Part 4 answer needs you to get right.</p>
+    <div class="prompt"><b>The one-question test:</b> Ask "what will the customer do next?" If the number tells you, it is <b>leading</b>. If it only reports what already happened, it is <b>lagging</b>. Revenue, margin, profit, ARR, retention and market share are always lagging.</div>
+    <p class="note">${items.length} indicators · 10 per round · +10 starlight each. Ones you have not seen, and ones you missed, come first.</p>
+    <div class="row"><button class="btn" id="sigo" type="button">Begin</button><button class="btn ghost" id="sigl" type="button" aria-expanded="false">Show the cheat sheet</button></div>
+    <div id="sigsheet"></div>`;
+  $("#sigo").onclick=()=>{streak=0;paintStanding();sigask();scrollView()};
+  $("#sigl").onclick=()=>{const p=$("#sigsheet"),open=!p.innerHTML;p.innerHTML=open?`<div class="prompt"><b>Leading (early signals)</b><ul>${rows("lead")}</ul></div><div class="prompt"><b>Lagging (results)</b><ul>${rows("lag")}</ul></div>`:"";$("#sigl").textContent=open?"Hide the cheat sheet":"Show the cheat sheet";$("#sigl").setAttribute("aria-expanded",open)};
+}
+let sigr=null;
+function sigask(){
+  const r=sigr,q=r.qs[r.i];
+  $("#view").innerHTML=`
+    <div class="qmeta"><span>Early or Late?</span><span>${r.i+1} of ${r.qs.length} · ${r.right} true</span></div>
+    <div class="progress"><i style="width:${(r.i/r.qs.length)*100}%"></i></div>
+    <p class="qtext">${esc(q.t)}</p>
+    <p class="note">What will the customer do next? Is this number an early signal or a finished result?</p>
+    <div class="opts stages two"><button type="button" class="opt" data-k="lead"><span>Leading<small class="ez">early signal</small></span></button><button type="button" class="opt" data-k="lag"><span>Lagging<small class="ez">result already in</small></span></button></div>
+    <div id="fb"></div>`;
+  $$(".opt").forEach(b=>b.onclick=()=>sigans(b.dataset.k));
+}
+function sigans(k){
+  const r=sigr,q=r.qs[r.i],ok=k===q.a;
+  $$(".opt").forEach(b=>{b.disabled=true;b.classList.add(b.dataset.k===q.a?"right":b.dataset.k===k?"wrong":"dim")});
+  record("sig",q.id,ok,"sig","");
+  let g=0;
+  if(ok){r.right++;streak++;g=10+Math.min(streak-1,5)*2;r.earned+=g;gain(g)}else{streak=0;r.missed.push(q);paintStanding()}
+  flash(ok);
+  const last=r.i===r.qs.length-1,name=q.a==="lead"?"Leading":"Lagging";
+  $("#fb").innerHTML=`<div class="verdict ${ok?"":"bad"}"><b class="v">${ok?"True. +"+g+" starlight":"A thorn. It is "+name}</b>
+    <span class="lesson">${esc(q.x)}</span>
+    ${q.p?`<span class="lesson"><b>It will show up later in:</b> ${esc(q.p)}</span>`:""}</div>
+    <div class="row"><button class="btn" id="next" type="button">${last?"See your results":"Next indicator"}</button></div>`;
+  $("#next").focus({preventScroll:true});
+  $("#next").onclick=()=>{if(!last){r.i++;sigask();return}
+    logRound("signals",r.qs.length,r.right);
+    $("#view").innerHTML=`<div class="qmeta"><span>Round complete</span><span>+${r.earned} starlight</span></div><div class="big">${r.right} / ${r.qs.length}</div>
+      <h2>${r.right>=9?"You can tell early from late.":r.right>=7?"Sharp, with a couple of slips.":"Run the cheat sheet, then go again."}</h2>
+      ${r.missed.length?`<h3>Your thorns</h3><div class="list">${r.missed.map(m=>`<div class="item miss"><p>${esc(m.t)}</p><p class="a">✦ ${m.a==="lead"?"Leading":"Lagging"}</p><p class="note">${esc(m.x)}</p></div>`).join("")}</div>`:""}
+      <div class="row"><button class="btn" id="sagain" type="button">Another round</button></div>`;
+    $("#sagain").onclick=signals;
+  };
+}
 
 // ---------- Boot ----------
 (function(){const g=$("#goalbox");if(g){const go2=()=>{location.hash="map"};g.onclick=go2;g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();go2()}}}})();
